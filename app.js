@@ -1,3 +1,4 @@
+import { kzDocument as document } from './kz-dom.js'
 import {create14,is14,calculate14,change14,inventory14,rest14} from './dnd-14.js'
 import {craftItem} from './rules.js'
 import {takeForm,exchangeWild} from './dnd-forms.js'
@@ -53,7 +54,7 @@ import {activeSummon,summonSpells,summonPreset,spiritPreset,summonStats,changeSu
 import {damageAfter,damageTypes,durations,tickEffects} from './dnd-effects.js'
 import {changeMagicItem,changeSpell,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, scoreChoices, changeGear, d20Test, damageRoll, coinLabels, coinTransaction, proficiencyOptions, skillLabel, setHitPoints,changeHitPoints,isDead} from './rules.js'
 import * as view from './views.js'
-import {importFile, readNative, toLss} from './lss.js'
+import {importFile, readNative} from './lss.js'
 import {kinds,configurePartner,changePartnerHealth,partnerInfo,partnerChecks,chooseMember} from './pf2-companions.js'
 import {runeForm,applyRunes,editRuneForm} from './pf2-discipline-views.js'
 import {partnerForm,partnerInputs,filterFamiliar,refreshPartner,searchAnimals} from './pf2-companion-views.js'
@@ -126,6 +127,7 @@ import {book,dndGuide,redGuide,entryFor,guideFor, ALL, SAVED, findEntries} from 
 import {prepareRedGuide} from './red-guide.js'
 
 const $=id=>document.getElementById(id)
+const ASSET=(typeof globalThis!=='undefined'&&globalThis.__kzAssetBase)||'./assets/'
 const {icon, button, ib, esc, nameOf}=view
 const android=location.origin==='https://appassets.androidplatform.net'&&window.ForgeAndroid
 const desktop=location.origin==='https://forge.example'&&!!window.chrome?.webview
@@ -149,8 +151,7 @@ function loadShelf(catalog){
   const recent=storedKeys(scope+'recent',catalog.book).slice(0,3)
   shelves.set(catalog,{catalog,scope,saved,recent})
 }
-loadShelf(dndGuide)
-loadShelf(guide14)
+// RED-only fork: the guide shelf is prepared lazily in openGuide() via prepareRedGuide().
 $('pfLoading').oncancel=e=>e.preventDefault()
 async function loadPathfinder(resume){
   const loading=$('pfLoading')
@@ -521,12 +522,12 @@ const siteTitle=document.title
 function setSystem(key){
   system=key
   const red=key==='red',classic=key==='dnd5e14'
-  const mark=red?'./assets/red-mark.svg':classic?'./assets/dnd14-mark.svg':'./assets/mark.svg'
+  const mark=red?ASSET+'red-mark.svg':classic?ASSET+'dnd14-mark.svg':ASSET+'mark.svg'
   document.documentElement.dataset.system=key
   document.title=red?'Cyberpunk RED · Кузница героев':siteTitle
-  document.querySelector('meta[name=theme-color]').content=red?'#0a0b0e':classic?'#0d191b':'#0c1019'
-  document.querySelector('link[rel=icon]').href=mark
-  document.querySelector('.brand img').src=mark
+  const themeMeta=document.querySelector('meta[name=theme-color]'); if(themeMeta)themeMeta.content=red?'#0a0b0e':classic?'#0d191b':'#0c1019'
+  const iconLink=document.querySelector('link[rel=icon]'); if(iconLink)iconLink.href=mark
+  const brandImg=document.querySelector('.brand img'); if(brandImg)brandImg.src=mark
   $('system').innerHTML=view.systemSwitch(key)
 }
 function lastInSystem(key){
@@ -560,6 +561,10 @@ function switchSystem(key,{home=false}={}){
   window.scrollTo(0,0)
 }
 function start(){
+  const hostParams = new URLSearchParams(location.search)
+  const embedHost = globalThis.__kzHost || null
+  const hostCharacter = (hostParams.get('nightCity') === '1' ? hostParams.get('character') : null) || (embedHost && embedHost.character) || null
+  const startAtBuilder = hostParams.get('builder') === '1' || Boolean(embedHost && embedHost.builder)
   try{
     for(const k of Object.keys(localStorage)){
       if(!k.startsWith(prefix)||!/^[a-f0-9-]{36}$/.test(k.slice(prefix.length))) continue
@@ -572,9 +577,14 @@ function start(){
   }catch{memoryOnly=true}
   $('nav').innerHTML=view.topNav()
   $('actions').innerHTML=view.topActions()
-  if(Object.hasOwn(view.systemNames,system)&&(!heroes.has(current)||systemOf(heroes.get(current))!==system))return switchSystem(system)
+  if(!hostCharacter&&Object.hasOwn(view.systemNames,system)&&(!heroes.has(current)||systemOf(heroes.get(current))!==system))return switchSystem(system)
   let resume=false
   try{resume=heroes.has(current)&&sessionStorage.getItem(prefix+'sheet')===current}catch{}
+  if(hostCharacter||startAtBuilder){
+    const id=hostCharacter||current
+    const selected=hostCharacter?(heroes.get(hostCharacter)||createRed()):(heroes.get(id)||null)
+    return use(id, selected, startAtBuilder ? 0 : 8)
+  }
   use(heroes.has(current)?current:heroes.keys().next().value,null,resume?8:0)
 }
 function use(id,hero,step=0){
@@ -856,9 +866,9 @@ function showBastion(){
   show('Бастион',view.bastionView(h))
   modal.querySelector('.modalBody').scrollTop=scroll
 }
-function download(lss=false){
-  const json=JSON.stringify(lss?toLss(h):h,null,2)
-  const name=nameOf(h).replace(/[\\/:*?"<>|]/g,'-')+(lss?' — Long Story Short.json':'.json')
+function download(){
+  const json=JSON.stringify(h,null,2)
+  const name=nameOf(h).replace(/[\\/:*?"<>|]/g,'-')+'.json'
   if(android)return android.postMessage(JSON.stringify({action:'export',name,json}))
   saveBlob(name,new Blob([json],{type:'application/json'}))
 }
@@ -2566,7 +2576,7 @@ document.addEventListener('click',e=>{
       else h.effects[v]=durations[v][1]
       target.setAttribute('aria-pressed',!!h.effects[v])
       target.querySelector('span').textContent=durations[v][0]+(h.effects[v]?' · '+h.effects[v]+' р.':'')
-      target.querySelector('use').setAttribute('href','./assets/icons.svg#'+(h.effects[v]?'check':'plus'))
+      target.querySelector('use').setAttribute('href',ASSET+'icons.svg#'+(h.effects[v]?'check':'plus'))
       return render()
     }
     case 'ward':{
@@ -2954,7 +2964,6 @@ document.addEventListener('click',e=>{
     case 'roll':return roll('Бросок костей',i,clamp($('mod').value,-99,99),clamp($('count').value,1,50))
     case 'export':return showExport()
     case 'redPdf':if(isRed(h))return redPdfExport(h,false,modal,show,deliverRedPdf);return
-    case 'lss':download(true);return modal.close()
     case 'checkHero':if(!isPF(h))show('Проверить персонажа',is14(h)?classicView.report14(d):view.ruleReport(h,d));return
     case 'allowRule':{
       if(isPF(h))return
@@ -3005,7 +3014,7 @@ document.addEventListener('click',e=>{
       return updateGuide()
     case 'bookmark':return toggleBookmark(v)
     case 'about':
-      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e14, D&D 5e24, Pathfinder 2e Remaster и Cyberpunk RED. Персонажи и портреты хранятся локально.</p><p>Cyberpunk RED · R. Talsorian Games. ${redView.credit} Вертикальный бланк включён с разрешения на использование в Кузнице.</p><p>Доступны «Уличная крыса», «Бегущий по грани» и «Идеал», Ночной рынок и становление. На листе есть ролевые действия, магазины оружия, травмы и лечение. Для Нетраннера доступна настройка кибердеки, для Кочевника — семейный автопарк. Мастерская учитывает стоимость материалов. В «Соло удачи 2045» можно вести контракты наёмника, получать снаряжение на миссию и пилотировать силовую броню ACPA. Ситуативные эффекты и изменения изготовленных предметов записывайте вручную. Полные тексты книг и дополнений в приложение не входят.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. В расширенном справочнике использованы игровые данные PF2e для Foundry VTT и терминология <a href="https://gitlab.com/gnuraco/pf2r" target="_blank" rel="noopener">PF2R</a> от Doctor и сообщества. Часть карточек содержит только параметры. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. В D&D добавлены памятки Кузницы, параметры и фрагменты SRD на английском. Часть карточек содержит только параметры. Русский перевод полных описаний основной подборки D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${localApp?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>В D&D 5e14 есть материалы «Книги игрока», Занатара, Таши и Морденкайнена, а также магические предметы из «Руководства мастера» 2014 года. Настройка, заряды и бонусы предметов учитываются вручную. В бестиарии собраны существа из «Энциклопедии чудовищ» 2014 года и варианты из указателя DnD.su. В конструкторе 83 предыстории. Для гильдий Равники и колледжей Стриксхейвена расширены списки заклинаний. В разделе «Черты» доступны 105 статей из 11 книг. В справочнике 524 заклинания из 13 книг. В конструкторе 110 подклассов из пяти книг. Волшебники традиций хронургии и гравитургии могут изучать дюнамантию. Для остальных волшебников её можно включить с разрешения мастера. Бонусные черты предысторий и особые эффекты 33 черт дополнений учитываются вручную. В справочнике используются краткие памятки и ссылки на DnD.su. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.1 (“SRD 5.1”) and the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
+      return show('О проекте',`<p>Кузница героев — конструктор персонажей для Cyberpunk RED: RED-only форк <a href="https://github.com/Alvetore/DNDCharGen" target="_blank" rel="noopener noreferrer">Alvetore/DNDCharGen</a> для Night City Cloud. Персонажи и портреты хранятся локально в браузере.</p><p>Cyberpunk RED · R. Talsorian Games. ${redView.credit} Вертикальный бланк включён с разрешения на использование в Кузнице.</p><p>Доступны «Уличная крыса», «Бегущий по грани» и «Идеал», Ночной рынок и становление. На листе есть ролевые действия, магазины оружия, травмы и лечение. Для Нетраннера доступна настройка кибердеки, для Кочевника — семейный автопарк. Мастерская учитывает стоимость материалов. В «Соло удачи 2045» можно вести контракты наёмника, получать снаряжение на миссию и пилотировать силовую броню ACPA. Ситуативные эффекты и изменения изготовленных предметов записывайте вручную. Полные тексты книг и дополнений в приложение не входят.</p><p>В этом форке удалены системы D&amp;D и Pathfinder 2e: остались только данные и правила Cyberpunk RED.</p>`)
     default:return
   }
   render()
@@ -3629,34 +3638,11 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('beforeprint',preparePaper)
 window.addEventListener('afterprint',()=>{ui.compactPrint=false;$('paper').innerHTML=''})
 start()
+globalThis.__kzStart=start
 async function prepareOffline(){
+  // RED-only fork / embedded host: no service worker, files come from the game itself.
   const status=$('offline')
-  status.textContent='Подготовка офлайн-версии…'
-  try{
-    const workers=navigator.serviceWorker
-    let controller=workers.controller
-    workers.addEventListener('controllerchange',()=>{
-      if(controller&&workers.controller){
-        $('siteUpdate').innerHTML=button('reloadSite','Обновить Кузницу','refresh-cw','small picked')
-        toast('Новая версия готова. Обновите Кузницу, когда будет удобно.')
-      }
-      controller=workers.controller
-    })
-    const registration=await workers.register('./sw.js',{updateViaCache:'none'})
-    let checked=Date.now()
-    document.addEventListener('visibilitychange',()=>{
-      if(document.hidden||Date.now()-checked<5*60*1000)return
-      checked=Date.now()
-      registration.update().catch(()=>{}) // A tab can return to the foreground offline.
-    })
-    if(!registration.active&&registration.installing){
-      registration.installing.addEventListener('statechange',event=>{
-        if(event.target.state==='redundant'&&!registration.active)status.textContent='Офлайн-версия недоступна'
-      })
-    }
-    await navigator.serviceWorker.ready
-    status.innerHTML=icon('check',15)+'Доступно офлайн'
-  }catch{status.textContent='Офлайн-версия недоступна'}
+  if(status)status.textContent=''
 }
 if(localApp)$('offline').innerHTML=icon('check',15)+'Работает без интернета'
 else{

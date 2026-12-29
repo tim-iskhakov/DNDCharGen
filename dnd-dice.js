@@ -1,25 +1,26 @@
-export function damageRoll(text){
-  const parts=text.match(/^\s*(\d{1,2})[кd](\d{1,3})(?:\s*([+−-])\s*(\d{1,3}))?(?:\s*\([^()]*\))?\s*$/i)
-  if(!parts||+parts[1]<1||+parts[1]>50||+parts[2]<2||+parts[2]>100)return
-  return {count:+parts[1],sides:+parts[2],bonus:parts[4]?(parts[3]==='+'?1:-1)*Number(parts[4]):0}
-}
-
-// Manual input supplies the same individual dice as the application's roller.
-// Do not use a total here: advantage, discarded dice and doubles need the faces.
-export function readFaces(input,{count,sides}){
-  const values=input.trim().split(/[\s,;+]+/)
-  if(values.length!==count||values.some(v=>!/^\d{1,3}$/.test(v)||+v<1||+v>sides))return
-  return values.map(Number)
-}
-export function faceRoller(groups,faces){
-  const dice=groups.flatMap((g,i)=>faces[i].map(value=>({sides:g.sides,value})))
-  let index=0
-  return sides=>{
-    const die=dice[index++]
-    if(die?.sides!==sides)throw Error('Состав броска изменился')
-    return die.value
-  }
-}
-export function formula({sides,count,bonus=0}){
-  return (count?count+'к'+sides:'')+(count&&bonus>0?'+':'')+(bonus||!count?bonus:'')
-}
+// RED-only fork: stub for a removed D&D / Pathfinder 2e module (see README.md).
+// Every export is a callable/array-like no-op so shared code that still mentions
+// those names keeps loading; Cyberpunk RED code paths never call them.
+const _e = new Proxy(function () { return undefined }, {
+  get(t, p) {
+    if (p === Symbol.iterator) return function* () {}
+    if (p === 'length') return 0
+    if (p === 'then' || p === 'toJSON' || p === Symbol.toPrimitive) return undefined
+    if (p === 'map' || p === 'filter' || p === 'slice' || p === 'flatMap' || p === 'concat') return () => []
+    if (p === 'find') return () => undefined
+    if (p === 'findIndex' || p === 'indexOf') return () => -1
+    if (p === 'some') return () => false
+    if (p === 'every') return () => true
+    if (p === 'includes') return () => false
+    if (p === 'forEach') return () => undefined
+    if (p === 'reduce') return () => undefined
+    if (p === 'has' || p === 'get') return () => undefined
+    if (p === 'add' || p === 'set' || p === 'delete' || p === 'clear' || p === 'push') return () => undefined
+    if (p === 'values' || p === 'keys' || p === 'entries') return () => [][Symbol.iterator]()
+    return undefined
+  },
+  apply() { return undefined },
+})
+export const faceRoller=_e
+export const formula=_e
+export const readFaces=_e

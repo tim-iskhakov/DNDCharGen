@@ -36,8 +36,9 @@ import {focusName14} from './dnd-14-magic.js'
 
 export const steps=['Вид','Класс','Предыстория','Характеристики','Владения','Заклинания','Снаряжение','Личность','Лист персонажа']
 const icons=['scan-face','swords','scroll-text','chart-no-axes-column','award','sparkles','backpack','feather','file-text']
+const ASSET=(typeof globalThis!=='undefined'&&globalThis.__kzAssetBase)||'./assets/'
 export const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
-export const icon=(name,size=18)=>name?`<svg class="icon" width="${size}" height="${size}" aria-hidden="true"><use href="./assets/icons.svg#${name}"/></svg>`:''
+export const icon=(name,size=18)=>name?`<svg class="icon" width="${size}" height="${size}" aria-hidden="true"><use href="${ASSET}icons.svg#${name}"/></svg>`:''
 export const button=(action,label,ico='',cls='',value='',attrs='')=>`<button type="button" class="${cls}" data-action="${action}" ${label?`aria-label="${esc(label)}"`:''} data-value="${esc(value)}" ${attrs}>${icon(ico)}${label?`<span>${esc(label)}</span>`:''}</button>`
 export const ib=(action,ico,label,value='',attrs='')=>button(action,'',ico,'square',value,`title="${esc(label)}" aria-label="${esc(label)}" ${attrs}`)
 function stepButtons(action,label,center,less,more){
@@ -83,7 +84,7 @@ export const topNav=()=>button('builder','Конструктор','hammer','',''
 export const topActions=()=>ib('dice','dices','Бросить кости')+'<i></i>'+ `
   <a class="support" href="https://boosty.to/alvetor" target="_blank" rel="noopener noreferrer"
      aria-label="Поддержать проект на Boosty" title="Поддержать проект на Boosty · откроется в новой вкладке">
-    <img src="./assets/support.svg" alt="" width="22" height="22"><span>Поддержать</span>
+    <img src="${ASSET}support.svg" alt="" width="22" height="22"><span>Поддержать</span>
   </a>`+button('new','Новый герой','plus','primary')
 export const introActions=(playing,pf)=>(playing?button('print','Печать / PDF','printer','glass'):
   button('random','Случайный герой','shuffle','glass')+button('import','Импорт JSON','upload','glass'))+
@@ -1535,7 +1536,7 @@ export function editor(h,d,ui){
   return pack+[raceStep,classStep,bgStep,statsStep,profStep,spellStep,gearStep,personalStep][i](h,d,ui)+
     `<div class="between bottom">${i?button('step','Назад','arrow-left','',i-1):button('import','Импорт JSON','upload','plain')}${button('step','Далее · '+steps[i+1],'arrow-right','primary next',i+1)}</div>`
 }
-export const systemNames={dnd5e24:'D&D 5e24',dnd5e14:'D&D 5e14',pf2e:'Pathfinder 2e · Remaster',red:'Cyberpunk RED'}
+export const systemNames={red:'Cyberpunk RED'}
 export function library(heroes,current,android=false,filter='',ordering=false){
   const system=h=>isRed(h)?systemNames.red:isPF(h)?'PF2e':is14(h)?systemNames.dnd5e14:systemNames.dnd5e24
   const systems=new Set(heroes.map(([,h])=>system(h)))
@@ -1563,14 +1564,10 @@ export function library(heroes,current,android=false,filter='',ordering=false){
   }).join('')}</div>`
 }
 export const systemSwitch=(key,inGuide=false)=>{
-  const pf=key==='pf2e'
-  const label=pf?'PF2e':key==='red'?(inGuide?'RED':'<span class="redLong">Cyberpunk </span>RED'):key==='dnd5e14'?'D&amp;D 14':'D&amp;D 24'
-  const body=`<span>${label}</span>${icon('chevrons-up-down',16)}`
-  if(inGuide)return `<label class="systemSwitch row ${pf?'pfActive':''}">${body}
-    <select id="refSystem" data-action="refSystem" aria-label="Система справочника">
-      ${Object.entries(systemNames).map(([id,name])=>option(id,name,key)).join('')}
-    </select></label>`
-  return `<button type="button" class="systemSwitch ${pf?'pfActive':''}" data-action="switchSystem" title="Переключить систему" aria-label="${esc(systemNames[key])} · Переключить систему" aria-haspopup="dialog">${body}</button>`
+  // RED-only fork: there is no system switcher any more.
+  const label=inGuide?'RED':'<span class="redLong">Cyberpunk </span>RED'
+  if(inGuide)return `<span class="systemSwitch row"><span>${label}</span></span>`
+  return `<span class="systemSwitch" title="Cyberpunk RED"><span>${label}</span></span>`
 }
 export const resumeHero=hero=>hero?button('resumeHero','Вернуться к герою','arrow-left','','','title="'+esc(nameOf(hero))+'"'):''
 export function emptySystem(pf,catalog,hero){
